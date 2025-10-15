@@ -1,23 +1,31 @@
-from flask import Flask, render_template, request, redirect, url_for, send_from_directory
+import streamlit as st
 from transformers import VisionEncoderDecoderModel, ViTImageProcessor, AutoTokenizer
 from PIL import Image
 import torch
-import os
 
-app = Flask(__name__)
-app.config['UPLOAD_FOLDER'] = 'uploads'
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+# Title and layout
+st.set_page_config(page_title="Image Description Generator", layout="centered")
 
-# Load pretrained model
-model_name = "nlpconnect/vit-gpt2-image-captioning"
-model = VisionEncoderDecoderModel.from_pretrained(model_name)
-feature_extractor = ViTImageProcessor.from_pretrained(model_name)
-tokenizer = AutoTokenizer.from_pretrained(model_name)
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-model.to(device)
+st.markdown(
+    "<h1 style='text-align: center; color: #007bff;'>🖼️ Image Description Generator</h1>",
+    unsafe_allow_html=True
+)
 
-def generate_caption(image_path):
-    image = Image.open(image_path)
+# Load model and tokenizer once using cache
+@st.cache_resource
+def load_model():
+    model_name = "nlpconnect/vit-gpt2-image-captioning"
+    model = VisionEncoderDecoderModel.from_pretrained(model_name)
+    feature_extractor = ViTImageProcessor.from_pretrained(model_name)
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model.to(device)
+    return model, feature_extractor, tokenizer, device
+
+model, feature_extractor, tokenizer, device = load_model()
+
+# Function to generate description
+def generate_caption(image):
     if image.mode != "RGB":
         image = image.convert(mode="RGB")
 
@@ -26,25 +34,24 @@ def generate_caption(image_path):
     caption = tokenizer.decode(output_ids[0], skip_special_tokens=True)
     return caption.capitalize()
 
-@app.route("/", methods=["GET", "POST"])
-def index():
-    if request.method == "POST":
-        file = request.files.get("image")
-        if not file or file.filename == "":
-            return redirect(request.url)
-        
-        file_path = os.path.join(app.config['UPLOAD_FOLDER'], file.filename)
-        file.save(file_path)
+# Upload section
+uploaded_file = st.file_uploader("Upload an image to generate description", type=["jpg", "jpeg", "png"])
 
-        caption = generate_caption(file_path)
-        return render_template("index.html", image=file.filename, caption=caption)
-    
-    return render_template("index.html")
+if uploaded_file:
+    image = Image.open(uploaded_file)
+    st.image(image, caption="Uploaded Image", use_column_width=True)
 
-# ✅ Route to serve uploaded files
-@app.route('/uploads/<filename>')
-def uploaded_file(filename):
-    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+    if st.button("Generate Description"):
+        with st.spinner("Generating description..."):
+            caption = generate_caption(image)
+        st.success("✅ Description Generated!")
+        st.write(f"**{caption}**")
 
-if __name__ == "__main__":
-    app.run(debug=True)
+        st.download_button(
+            label="📋 Copy Description",
+            data=caption,
+            file_name="description.txt",
+            mime="text/plain",
+            use_container_width=True,
+            type="primary"
+        )
