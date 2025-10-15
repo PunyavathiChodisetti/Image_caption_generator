@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Image Description Generator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app">
+        <div class="header">
+            <div class="brand">
+                <div class="logo">AI</div>
+                <div>
+                    <div class="title">Image Description Generator</div>
+                    <div class="muted" style="font-size: 12px;">Powered by AI Vision Transformer + GPT-2</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card upload-card">
+            <form method="POST" enctype="multipart/form-data">
+                <div class="form-row">
+                    <input type="file" name="image" accept="image/*" required class="input-file">
+                    <button type="submit" class="btn">Generate Caption</button>
+                </div>
+            </form>
+        </div>
+
+        {% if image %}
+        <div class="results">
+            <div class="card">
+                <div class="preview">
+                    <h3 class="section-title">Uploaded Image</h3>
+                    <img src="{{ url_for('uploaded_file', filename=image) }}" alt="Uploaded Image" class="uploaded-image">
+                </div>
+
+                <div class="caption-box">
+                    <h3 class="section-title">Generated Description</h3>
+                    <p class="caption-text">{{ caption }}</p>
+                    <button class="btn-outline small" onclick="copyText()">Copy Description</button>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty">
+            <p>🖼 Upload an image and let AI describe it for you.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        function copyText() {
+            const text = "{{ caption }}";
+            if (text) {
+                navigator.clipboard.writeText(text);
+                alert("Description copied!");
+            } else {
+                alert("No description to copy!");
+            }
+        }
+    </script>
+</body>
+</html>
